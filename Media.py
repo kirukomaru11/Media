@@ -71,6 +71,9 @@ class MediaPlayer(Gtk.Overlay):
 
     seekbar = GObject.Property(type=MediaSeekbar)
 
+    stream_properties = GObject.Property(type=Gst.Structure)
+    client_properties = GObject.Property(type=Gst.Structure)
+
     def __init__(self):
         picture = Gtk.Picture()
         do_gst()
@@ -90,9 +93,10 @@ class MediaPlayer(Gtk.Overlay):
             "urisourcebin name=SubtitleURI "
             f"textoverlay name=Video queue name=VideoQueue ! videoconvert ! {elements}gtk4paintablesink name=Paintable qos=false "
             "queue name=Subtitle "
-            f"queue name=Audio ! {r}audioconvert ! volume name=Volume ! audioconvert ! autoaudiosink")
+            f"queue name=Audio ! {r}audioconvert ! volume name=Volume ! audioconvert ! autoaudiosink name=AudioSink")
         self.pipeline.set_properties(async_handling=False, message_forward=False)
         for i in self.pipeline.children: setattr(self.pipeline, i.name.lower(), i)
+        self.pipeline.audiosink.connect("child-added", self.__class__.audiosink_added, self)
         picture.set_paintable(self.pipeline.paintable.get_property("paintable"))
         for i in self.__class__.video_props:
             e = getattr(self.pipeline, i if i == "gamma" else "balance", None)
@@ -140,6 +144,31 @@ class MediaPlayer(Gtk.Overlay):
         self.connect("notify::toc", self.__class__.toc_changed)
         self.decode_sinks = [self.pipeline.decode.request_pad_simple(f"sink_{n}") for n in range(3)]
         self.reset()
+
+    @staticmethod
+    def audiosink_added(p, child, n, self):
+        for i in getattr(self, "audiosink_bindings", []): i.unbind()
+        self.audiosink_bindings = []
+        factory = child.get_factory()
+        factory = factory.get_name() if factory else ""
+        if factory == "pulsesink":
+            child.set_property("client-name", INFO["ID"].rsplit(".", 1)[-1])
+            self.audiosink_bindings.append(self.bind_property("stream-properties", child , "stream-properties", DEFAULT_BIND, self.__class__.both_props))
+        if factory == "pipewiresink":
+            child.set_property("client-name", INFO["ID"].rsplit(".", 1)[-1])
+            self.audiosink_bindings.append(self.bind_property("client-properties", child , "client-properties", DEFAULT_BIND))
+            self.audiosink_bindings.append(self.bind_property("stream-properties", child , "stream-properties", DEFAULT_BIND))
+
+    @staticmethod
+    def both_props(b, v):
+        self = b.get_property("source")
+        result = Gst.Structure.new_empty("props")
+        for structure in (self.stream_properties, self.client_properties):
+            if not structure: continue
+            for i in range(structure.n_fields()):
+                key = structure.nth_field_name(i)
+                result.set_value(key, structure.get_value(key))
+        return result
 
     @staticmethod
     def source_setup(b, source, self):
@@ -870,6 +899,27 @@ class Player(MediaPlayer):
             else:
                 video = uri_relative_encode(video)
             Task.invoke(self.add_count)
+
+        client_props = Gst.Structure.new_empty("props")
+        client_props.set_value("application.name", INFO["ID"].rsplit(".", 1)[-1])
+        client_props.set_value("application.id", INFO["ID"])
+        client_props.set_value("application.icon_name", INFO["ID"])
+        client_props.set_value("application.process.binary", INFO["Binary"])
+        client_props.set_value("window.id", INFO["ID"])
+        client_props.set_value("window.icon_name", INFO["ID"])
+        self.client_properties = client_props
+
+        stream_props = Gst.Structure.new_empty("props")
+        u = App.default.medias[self.uri]
+        if u:
+            stream_props.set_value("media.name", u.name)
+            stream_props.set_value("media.title", u.name)
+            stream_props.set_value("media.artist", ", ".join(str_to_list(u.artists)))
+        stream_props.set_value("media.filename", self.uri)
+        stream_props.set_value("media.role", "music")
+        stream_props.set_value("media.icon_name", INFO["ID"])
+
+        self.stream_properties = stream_props
         if video and audio:
             Task.invoke(self.play_uri, video, type="Video")
             Task.invoke(self.play_uri, audio, type="Audio")

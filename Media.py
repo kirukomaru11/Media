@@ -847,7 +847,8 @@ class Player(MediaPlayer):
         if hasattr(self, "headers"):
             del self.headers
         if not self.get_root(): return Task.invoke(self.do_update)
-        if self.uri and not App.default.data.exists(table="Medias", conditions="URI = ?", conds=(self.uri,)): return Task.invoke(setattr, self, "uri", "")
+        u = App.default.medias[self.uri] if self.uri else None
+        if not u: return Task.invoke(setattr, self, "uri", "")
         video = self.uri
         audio = ""
         Task.invoke(self.get_root().playlist.set_selected, video)
@@ -878,6 +879,8 @@ class Player(MediaPlayer):
                             print(e)
                         video = "none"
                 if video != self.uri: return
+                if (info or {}).get("title", False) and not u.name:
+                    u.name = info["title"]
                 audio = next(reversed([i for i in (info.get("formats", []) if info else []) if i and "audio only" in i.get("format", "None") and i.get("url", "")]), {})
                 video = next(reversed([i for i in (info.get("formats", []) if info else []) if i and i.get("vcodec", "none") != "none" and i.get("url", "")]), {})
                 if (video or audio).get("http_headers", {}):
@@ -910,11 +913,9 @@ class Player(MediaPlayer):
         self.client_properties = client_props
 
         stream_props = Gst.Structure.new_empty("props")
-        u = App.default.medias[self.uri]
-        if u:
-            stream_props.set_value("media.name", u.name)
-            stream_props.set_value("media.title", u.name)
-            stream_props.set_value("media.artist", ", ".join(str_to_list(u.artists)))
+        stream_props.set_value("media.name", u.name)
+        stream_props.set_value("media.title", u.name)
+        stream_props.set_value("media.artist", ", ".join(str_to_list(u.artists)))
         stream_props.set_value("media.filename", self.uri)
         stream_props.set_value("media.role", "music")
         stream_props.set_value("media.icon_name", INFO["ID"])

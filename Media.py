@@ -848,7 +848,9 @@ class Player(MediaPlayer):
             del self.headers
         if not self.get_root(): return Task.invoke(self.do_update)
         u = App.default.medias[self.uri] if self.uri else None
-        if not u: return Task.invoke(setattr, self, "uri", "")
+        if not u:
+            if self.uri: Task.invoke(setattr, self, "uri", "")
+            return
         video = self.uri
         audio = ""
         Task.invoke(self.get_root().playlist.set_selected, video)

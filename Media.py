@@ -2688,31 +2688,28 @@ def main():
         DEFAULT_PAINTABLE = Gtk.Svg.new_from_resource("/org/gtk/libgtk/icons/folder-music-symbolic.svg")
     except:
         DEFAULT_PAINTABLE = Gtk.IconPaintable.new_for_file(Gio.File.new_for_path(Path(sys._MEIPASS if hasattr(sys, "_MEIPASS") else "usr", "share", "icons", "Adwaita", "symbolic", "places", "folder-music-symbolic.svg")), 1, 1)
+    from shutil import which
     global yt_dlp
-    yt_dlp = ""
-    l = [App.default.data_folder.get_path(), "/usr/bin", "/bin"]
-    if FLATPAK_ID: l.extend(["/run/host/bin", "/run/host/usr/bin", "/run/host/root/bin", "/run/host/root/usr/bin"])
-    for i in l:
-        files = [Path(i, "yt-dlp")]
-        if sys.platform.startswith("win"): files.append(Path(i, "yt-dlp.exe"))
-        if sys.platform == "darwin": files.append(Path(i, "yt-dlp_macos"))
-        if sys.platform == "linux": files.append(Path(i, "yt-dlp_linux"))
-        file = next((it for it in files if exists(it)), False)
-        if file:
-            if FLATPAK_ID and file.startswith("/run/host"):
-                file = f"/usr/bin/flatpak-spawn --host {file.split('/run/host/root', 1)[-1].split('/run/host', 1)[-1]}"
-            if file.startswith(App.default.data_folder.get_path()):
-                try:
-                    result, output, error, wait = GLib.spawn_command_line_sync(f"'{file}'" + f" --update-to {GLib.getenv('YT_DLP_CHANNEL') or 'master'}")
-                    print(output.decode(), error.decode())
-                except Exception as e:
-                    try: print("Could not update yt-dlp", error.decode(), e)
-                    except: print("Could not update yt-dlp", e)
-            yt_dlp = (f"'{file}'" + ' -J --skip-download' + " " + (GLib.getenv("YT_DLP_COMMAND") or " ")).strip()
-            global json
-            from json import loads as json
-            break
-    if not yt_dlp: print("No yt-dlp")
+    l = [App.default.data_folder.get_path()] + (GLib.getenv("PATH") or "").split(GLib.SEARCHPATH_SEPARATOR_S)
+    if FLATPAK_ID:
+        for i in GLib.getenv("PATH").split(GLib.SEARCHPATH_SEPARATOR_S):
+            l.append("/run/host" + i.replace("/app", ""))
+            l.append(ROOT + i.replace("/app", ""))
+    l = GLib.SEARCHPATH_SEPARATOR_S.join(l)
+    yt_dlp = which("yt-dlp", path=l) or which("yt-dlp_macos", path=l) or which("yt-dlp_linux", path=l)
+    if yt_dlp:
+        if FLATPAK_ID and yt_dlp.startswith("/run/host"):
+            yt_dlp = f"/usr/bin/flatpak-spawn --host {yt_dlp.split('/run/host/root', 1)[-1].split('/run/host', 1)[-1]}"
+        if yt_dlp.startswith(App.default.data_folder.get_path()):
+            try:
+                result, output, error, wait = GLib.spawn_command_line_sync(f"'{yt_dlp}'" + f" --update-to {GLib.getenv('YT_DLP_CHANNEL') or 'master'}")
+                print(output.decode(), error.decode())
+            except Exception as e:
+                try: print("Could not update yt-dlp", error.decode(), e)
+                except: print("Could not update yt-dlp", e)
+        yt_dlp = (f"'{yt_dlp}'" + ' -J --skip-download' + " " + (GLib.getenv("YT_DLP_COMMAND") or " ")).strip()
+        global json
+        from json import loads as json
     App.default.infos = {}
     App.default.set_accels_for_action("win.show-hidden", ["<primary>h"])
     if sys.platform == "linux":

@@ -2461,13 +2461,22 @@ class App(App):
         return self.covers[uri]
 
     def finish_func(p, app):
-        app.covers[p.uri] = p
+        uri = p.uri
+        if "img.youtube.com" in uri:
+            d = {"maxresdefault": 1280, "sqresdefault": 640, "hqdefault": 480, "mqdefault": 320, "default": 120}
+            ke = list(d.keys())
+            for k, v in d.items():
+                if k in p.uri and v > p.get_intrinsic_width():
+                    if k == ke[-1]: break
+                    n = p.uri.replace(k, ke[ke.index(k) + 1])
+                    p = MediaStream(uri=n, data=Online.Request(n))
+        app.covers[uri] = p
         for i in Player.get_all():
             Task.invoke(i.do_update)
             if i.get_root(): Task.invoke(i.get_root().stack.get_child_by_name("Playlists").catalog.check_layout)
         for l in (App.default.artists, App.default.playlists):
             for i in l:
-                if i.cover == p.uri: Task.invoke(i.set_property, "cover-paintable", p)
+                if i.cover == uri: Task.invoke(i.set_property, "cover-paintable", p)
 
     def file_open(a, files, *_):
         if not Window.current: App.default.activate()

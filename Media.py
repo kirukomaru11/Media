@@ -679,7 +679,7 @@ class Controls(Adw.BreakpointBin):
     @staticmethod
     def offset_bind(b, v): return v * 1e9
 
-class PlayerOverlay(Adw.Bin):
+class PlayerOverlay(Bin):
     x = GObject.Property(type=int)
     y = GObject.Property(type=int)
 
@@ -1044,11 +1044,11 @@ class Player(MediaPlayer):
         self.set_visible(self.uri and self.cover)
         self.overlay.set_visible(self.get_visible() and not self.small)
 
-class View(Adw.Bin):
+class View(Bin):
     default = ["Artists", "Playlists", "Playlist"]
     search = GObject.Property(type=str)
     status = GObject.Property(type=Adw.StatusPage)
-    header = GObject.Property(type=Adw.HeaderBar)
+    header = GObject.Property(type=Gtk.HeaderBar)
     has_search = GObject.Property(type=bool, default=True)
 
     def __init__(self, window, child=None, has_search=True, **kwargs):
@@ -1818,8 +1818,8 @@ class Editor(PopupDialog):
         group = Adw.PreferencesGroup()
         page = GroupsPage()
         page.add(group)
-        toolbar = Adw.ToolbarView(content=page)
-        header = Adw.HeaderBar()
+        toolbar = ToolbarView(content=page)
+        header = Gtk.HeaderBar()
         toolbar.add_top_bar(header)
         super().__init__(content=toolbar, dialog_kwargs={"content_width": 490, "content_height": 482}, window_kwargs={"default_width": 490, "default_height": 482})
         self.uri = URIRow(title="URI", multiple=False)
@@ -2037,7 +2037,7 @@ class Window(DataWindow):
             self.stack.add_titled_with_icon(v, i, i, ii + "-symbolic")
         self.connect("notify::show-hidden", self.__class__.show_hidden_changed)
         self.playlist = PlaylistView(self)
-        toolbar = Adw.ToolbarView(content=Gtk.Overlay(child=self.stack))
+        toolbar = ToolbarView(content=Gtk.Overlay(child=self.stack))
         self.set_content(Gtk.Box(orientation=Gtk.Orientation.VERTICAL))
         self.get_content().append(toolbar)
         self.search = Gtk.SearchEntry(css_classes=["dark-blur-background"], placeholder_text="Search")
@@ -2051,7 +2051,7 @@ class Window(DataWindow):
         switcher = Adw.InlineViewSwitcher(halign=Gtk.Align.CENTER, hexpand=True, display_mode=Adw.InlineViewSwitcherDisplayMode.BOTH, stack=self.stack)
         self.breakpoint.add_setter(switcher, "display-mode", Adw.InlineViewSwitcherDisplayMode.ICONS)
         switcher = Gtk.ScrolledWindow(vscrollbar_policy=Gtk.PolicyType.NEVER, child=switcher)
-        header = Adw.HeaderBar(title_widget=switcher, show_back_button=False, show_start_title_buttons=False)
+        header = Gtk.HeaderBar(title_widget=switcher, show_title_buttons=False)
         a = Menu({"Ignore Video": "win.ignore-video", "Ignore Audio": "win.ignore-audio", "Ignore Subtitle": "win.ignore-subtitle", "Ignore Cover": "win.ignore-cover"})
         b = Menu({"Show Hidden": "win.show-hidden", "Hide on Close": "win.hide-on-close"})
         c = Menu({"Quit": "quit"})

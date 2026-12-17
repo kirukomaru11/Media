@@ -1047,14 +1047,14 @@ class Player(MediaPlayer):
 class View(Bin):
     default = ["Artists", "Playlists", "Playlist"]
     search = GObject.Property(type=str)
-    status = GObject.Property(type=Adw.StatusPage)
+    status = GObject.Property(type=StatusPage)
     header = GObject.Property(type=Gtk.HeaderBar)
     has_search = GObject.Property(type=bool, default=True)
 
     def __init__(self, window, child=None, has_search=True, **kwargs):
         super().__init__(**kwargs)
         self.has_search = has_search
-        self.status = Adw.StatusPage()
+        self.status = StatusPage()
         self.set_status()
         self.overlay = Gtk.Overlay(child=child)
         self.set_child(self.overlay)
@@ -1143,7 +1143,7 @@ class ArtistView(View):
                 box.append(ArtistViewRow("Playlists", l))
             if featured: box.append(ArtistViewRow("Featured", [PlaylistItem(window, window.get_application().playlists[i]) for i in featured]))
         else:
-            child = Adw.StatusPage(icon_name="avatar-default-symbolic", title="Empty")
+            child = StatusPage(icon_name="avatar-default-symbolic", title="Empty")
         View.__init__(self, window, child=child, css_name="artist-view", has_search=False)
         self.set_name(artist.name)
         window.stack.add_titled_with_icon(self, self.__class__.prefix + self.get_name(), self.get_name(), "avatar-default-symbolic")
@@ -1314,7 +1314,7 @@ class PlaylistView(View):
     can_go_previous = GObject.Property(type=bool, default=False)
     can_go_next = GObject.Property(type=bool, default=False)
     listview = GObject.Property(type=Gtk.ListView)
-    spinner = GObject.Property(type=Adw.Spinner)
+    spinner = GObject.Property(type=Spinner)
     playlist = GObject.Property(type=str, default="Playlist")
 
     loop = GObject.Property(type=str, default="None")
@@ -1356,7 +1356,7 @@ class PlaylistView(View):
         filter_list.connect("items-changed", self.__class__.update, self)
         self.listview.connect("activate", self.__class__.activate)
         self.listview.set_factory(MediaWidget.factory)
-        self.spinner = Adw.Spinner()
+        self.spinner = Spinner()
         window.get_application().bind_property("medias", self, "model", DEFAULT_BIND)
         self.overlay.add_overlay(self.spinner)
         playlist_page = window.stack.add_titled_with_icon(self, "Playlist", "Playlist", "library-music-symbolic")

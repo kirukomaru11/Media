@@ -16,7 +16,9 @@ if not Gst:
     print("GStreamer not found")
     sys.exit()
 
-class MediaPlayer(Gtk.Overlay):
+DisplayMedia = Media
+
+class MediaPlayer(DisplayMedia):
     tracks = ["Video", "Audio", "Subtitle"]
 
     @GObject.Property(type=float, minimum=-4.0, default=1.0, maximum=4.0)
@@ -77,7 +79,7 @@ class MediaPlayer(Gtk.Overlay):
     def __init__(self):
         picture = Gtk.Picture()
         do_gst()
-        super().__init__(css_name=self.__class__.__name__.lower(), focusable=True, child=Gtk.GraphicsOffload(child=picture))
+        super().__init__(controls=False, css_name=self.__class__.__name__.lower(), focusable=True)
         self.actions = Gio.SimpleActionGroup()
         self.insert_action_group(self.__class__.__name__.lower(), self.actions)
         r = "" if sys.platform == "linux" else "audioresample ! "
@@ -748,8 +750,7 @@ class PlayerOverlay(Bin):
 
 class Player(MediaPlayer):
     controls = GObject.Property(type=Controls)
-    cover = GObject.Property(type=Gdk.Paintable)
-    spinner = GObject.Property(type=Gdk.Paintable)
+    cover = GObject.Property(type=object)
     artists = GObject.Property(type=Adw.WrapBox)
     overlay = GObject.Property(type=PlayerOverlay)
 
@@ -818,18 +819,21 @@ class Player(MediaPlayer):
         self.window_handle = Gtk.WindowHandle()
         self.bind_property("fullscreen", self.window_handle, "vexpand", DEFAULT_BIND)
         self.bind_property("vexpand", self.window_handle, "valign", DEFAULT_BIND, self.__class__.window_handle_bind)
-        self.spinner = Adw.SpinnerPaintable.new(self)
         self.paintable = self.pipeline.paintable.get_property("paintable")
         self.paintable.colors = []
         self.paintable.connect("invalidate-contents", self.__class__.invalidate_contents, self)
         self.artists = Adw.WrapBox(align=0.50, css_name="artists", valign=Gtk.Align.START, hexpand=True)
         self.add_overlay(self.artists)
         self.bind_property("fullscreen", window.get_content().get_first_child(), "visible", INVERT_BIND)
+        self.bind_property("cover", self, "media-stream", DEFAULT_BIND, self.__class__.cover_bind)
         self.overlay = PlayerOverlay(window)
         self.controls = Controls(self, window)
-        self.bind_property("cover", self.get_child().get_child(), "paintable", DEFAULT_BIND)
+        ListBinding(self, "fullscreen", self, "css-classes")
         window.breakpoint.add_setter(self, "small", True)
         Window.controller_init(self)
+
+    @staticmethod
+    def cover_bind(b, v): return None if v == "spinner" else v
 
     @staticmethod
     def window_handle_bind(b, v): Gtk.Align.CENTER if v else Gtk.Align.END
@@ -842,14 +846,15 @@ class Player(MediaPlayer):
         return l
 
     def do_uri(self):
-        if hasattr(self, "user_agent"):
-            del self.user_agent
-        if hasattr(self, "headers"):
-            del self.headers
+        if hasattr(self, "user_agent"): del self.user_agent
+        if hasattr(self, "headers"): del self.headers
         if not self.get_root(): return Task.invoke(self.do_update)
         u = App.default.medias[self.uri] if self.uri else None
         if not u:
-            if self.uri: Task.invoke(setattr, self, "uri", "")
+            if self.uri:
+                Task.invoke(setattr, self, "_uri", "")
+                Task.invoke(self.notify, "uri")
+            Task.invoke(self.do_update)
             return
         video = self.uri
         audio = ""
@@ -999,7 +1004,7 @@ class Player(MediaPlayer):
     def start_colors(self, cover=False):
         self.task_ongoing = True
         cover = cover if cover != False else self.cover
-        if cover and self.get_root() and self.get_root().get_visible() and not isinstance(cover, Adw.SpinnerPaintable) and not isinstance(cover, Gtk.SymbolicPaintable) and not (hasattr(cover, "colors") and cover != self.paintable):
+        if isinstance(cover, Gdk.Paintable) and self.get_root() and self.get_root().get_visible() and not isinstance(cover, Gtk.SymbolicPaintable) and not (hasattr(cover, "colors") and cover != self.paintable):
             cover.colors = []
             cover.colors = Palette.from_paintable(cover)
         Task.invoke(Palette.set_colors, cover)
@@ -1012,7 +1017,7 @@ class Player(MediaPlayer):
             if self.paintable.colors == True: Task(self.start_colors, self.paintable).start()
 
     def update_cover(self, spinner=False):
-        cover = self.spinner if spinner else None
+        cover = "spinner" if spinner else None
         if not cover and self.get_root() and self.uri:
             if self.lookup_action("video-selected").get_state().unpack() != "0":
                 cover = self.paintable
@@ -1021,7 +1026,7 @@ class Player(MediaPlayer):
                 if t:
                     cover = self.get_root().get_application().get_cover(t.get_cover())
                     if cover == True:
-                        cover = self.spinner
+                        cover = "spinner"
         if cover == None and self.uri:
             cover = DEFAULT_PAINTABLE
         if self.cover != cover: Task.invoke(self.set_property, "cover", cover)
@@ -1097,12 +1102,9 @@ class View(Bin):
 class SinglesItem(Gtk.Button):
     filter = GObject.Property(type=Gtk.CustomFilter)
     def __init__(self, l, p=None, **kwargs):
-        super().__init__(tooltip_text="Singles", child=Gtk.Picture(focusable=True, paintable=p or DEFAULT_PAINTABLE), overflow=Gtk.Overflow.HIDDEN, **kwargs)
+        super().__init__(tooltip_text="Singles", child=DisplayMedia(controls=False, focusable=True, media_stream=p or DEFAULT_PAINTABLE), overflow=Gtk.Overflow.HIDDEN, **kwargs)
         self.filter = Gtk.CustomFilter.new(self.__class__.do_filter, l)
-        self.get_child().bind_property("paintable", self, "css-classes", DEFAULT_BIND, self.__class__.css_bind)
-
-    @staticmethod
-    def css_bind(b, v): return ["flat", "artist"] + item_css_bind(b, v)
+        cover_bind(self, self.get_child(), "media-stream", "flat", "single")
 
     @staticmethod
     def do_clicked(self):
@@ -1198,7 +1200,13 @@ class Artist(ListObject):
         t = self.__class__.__name__ + "s"
         c = "Name = ?"
         if p == "Cover":
-            self.cover_paintable = None
+            if App.default.covers.get(getattr(self.cover_paintable, "uri", ""), None): del App.default.covers[self.cover_paintable.uri]
+            if self.cover:
+                co = App.default.get_cover(self.cover)
+                if isinstance(co, Gdk.Paintable):
+                    self.cover_paintable = co
+            else:
+                self.cover_paintable = None
         if p == "Hidden":
             for w in Gtk.Window.list_toplevels():
                 if isinstance(w, Window) and not w.show_hidden:
@@ -1258,24 +1266,23 @@ class Artist(ListObject):
 class ArtistItem(Gtk.Button):
     item = GObject.Property(type=Artist)
     def __init__(self, window, i, small=False, **kwargs):
-        super().__init__(overflow=Gtk.Overflow.HIDDEN, child=Adw.Avatar(show_initials=True, size=40 if small else 262), **kwargs)
+        super().__init__(overflow=Gtk.Overflow.HIDDEN, child=DisplayMedia(avatar=True, controls=False), **kwargs)
         self.item = i
-        self.item.bind_property("cover-paintable", self.get_child(), "custom-image", DEFAULT_BIND)
-        self.get_child().bind_property("custom-image", self, "css-classes", DEFAULT_BIND, self.__class__.css_bind)
+        self.item.bind_property("cover-paintable", self.get_child(), "media-stream", DEFAULT_BIND)
+        cover_bind(self, self.get_child(), "media-stream", "flat", "circular", "artist")
         self.item.bind_property("name", self, "name", DEFAULT_BIND)
         self.bind_property("name", self, "tooltip-text", DEFAULT_BIND)
-        self.bind_property("name", self.get_child(), "text", DEFAULT_BIND)
-        if not small: window.breakpoint.add_setter(self.get_child(), "size", 130)
+        self.get_child().avatar.set_properties(css_classes=[], show_initials=True, size=40 if small else 262)
+        self.bind_property("name", self.get_child().avatar, "text", DEFAULT_BIND)
+        if not small: window.breakpoint.add_setter(self.get_child().avatar, "size", 130)
         if not window.player.ignore_cover and not self.item.cover_paintable:
-            cover = self.item.cover
-            if cover:
-                c = App.default.get_cover(cover)
-                self.item.cover_paintable = Adw.SpinnerPaintable.new(self) if c == True else c
-                if c == True:
-                    self.item.cover_paintable.uri = cover
+            self.item.bind_property("cover", self.get_child().avatar, "css-classes", DEFAULT_BIND, self.__class__.avatar_bind)
+            if not self.item.cover_paintable and self.item.cover:
+                c = App.default.get_cover(self.item.cover)
+                self.item.cover_paintable = None if not isinstance(c, Gdk.Paintable) else c
 
     @staticmethod
-    def css_bind(b, v): return ["flat", "circular", "artist"] + item_css_bind(b, v)
+    def avatar_bind(b, v): return ["spinner"] if v and not b.get_property("source").cover_paintable else []
 
     @staticmethod
     def do_clicked(self):
@@ -1314,7 +1321,6 @@ class PlaylistView(View):
     can_go_previous = GObject.Property(type=bool, default=False)
     can_go_next = GObject.Property(type=bool, default=False)
     listview = GObject.Property(type=Gtk.ListView)
-    spinner = GObject.Property(type=Spinner)
     playlist = GObject.Property(type=str, default="Playlist")
 
     loop = GObject.Property(type=str, default="None")
@@ -1356,9 +1362,7 @@ class PlaylistView(View):
         filter_list.connect("items-changed", self.__class__.update, self)
         self.listview.connect("activate", self.__class__.activate)
         self.listview.set_factory(MediaWidget.factory)
-        self.spinner = Spinner()
         window.get_application().bind_property("medias", self, "model", DEFAULT_BIND)
-        self.overlay.add_overlay(self.spinner)
         playlist_page = window.stack.add_titled_with_icon(self, "Playlist", "Playlist", "library-music-symbolic")
         window.stack.set_visible_child_name("Playlist")
         self.bind_property("playlist", playlist_page, "title", DEFAULT_BIND)
@@ -1410,7 +1414,6 @@ class PlaylistView(View):
         else:
             if self.search: self.set_status(True, "No Results", "edit-find-symbolic")
             else: self.set_status(True, "Empty", self.icon)
-        self.spinner.set_visible(False)
 
     def previous(b):
         window = b.get_root()
@@ -1534,7 +1537,13 @@ class Playlist(ListObject):
         t = self.__class__.__name__ + "s"
         c = "Name = ?"
         if p == "Cover":
-            self.cover_paintable = None
+            if App.default.covers.get(getattr(self.cover_paintable, "uri", ""), None): del App.default.covers[self.cover_paintable.uri]
+            if self.cover:
+                co = App.default.get_cover(self.cover)
+                if isinstance(co, Gdk.Paintable):
+                    self.cover_paintable = co
+            else:
+                self.cover_paintable = None
         if p == "Hidden":
             for w in Gtk.Window.list_toplevels():
                 if isinstance(w, Window) and not w.show_hidden:
@@ -1582,10 +1591,10 @@ class Playlist(ListObject):
 class PlaylistItem(Gtk.Button):
     item = GObject.Property(type=Playlist)
     def __init__(self, window, i, **kwargs):
-        super().__init__(overflow=Gtk.Overflow.HIDDEN, child=Gtk.Picture(), **kwargs)
+        super().__init__(overflow=Gtk.Overflow.HIDDEN, child=DisplayMedia(controls=False), **kwargs)
         self.item = i
-        self.item.bind_property("cover-paintable", self.get_child(), "paintable", DEFAULT_BIND, self.__class__.cover_bind)
-        self.get_child().bind_property("paintable", self, "css-classes", DEFAULT_BIND, self.__class__.css_bind)
+        self.item.bind_property("cover-paintable", self.get_child(), "media-stream", DEFAULT_BIND)
+        cover_bind(self, self.get_child(), "media-stream", "flat", "playlist")
         self.item.bind_property("name", self, "name", DEFAULT_BIND)
         self.bind_property("name", self, "tooltip-text", DEFAULT_BIND)
         if not window.player.ignore_cover and not self.item.cover_paintable:
@@ -1598,24 +1607,13 @@ class PlaylistItem(Gtk.Button):
             if cover.endswith("-symbolic.svg"):
                 i = Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).lookup_icon(cover.rsplit(".svg", 1)[0], None, -1, 1, Gtk.TextDirection.NONE, Gtk.IconLookupFlags.FORCE_SYMBOLIC)
                 if i and i.get_file():
-                    try:
-                        self.item.cover_paintable = Gtk.Svg.new_from_bytes(i.get_file().load_bytes()[0])
-                    except:
-                        self.item.cover_paintable = Gtk.IconPaintable.new_for_file(i.get_file(), 1, 1)
+                    self.item.cover_paintable = Gtk.IconPaintable.new_for_file(i.get_file(), 1, 1)
             elif cover:
                 c = App.default.get_cover(cover)
-                self.item.cover_paintable = Adw.SpinnerPaintable.new(self) if c == True else c
-                if c == True:
-                    self.item.cover_paintable.uri = cover
-
-    @staticmethod
-    def css_bind(b, v): return ["flat", "playlist"] + item_css_bind(b, v)
+                self.item.cover_paintable = None if not isinstance(c, Gdk.Paintable) else c
 
     @staticmethod
     def do_clicked(self): self.get_root().playlist.set_playlist(self.item.name)
-
-    @staticmethod
-    def cover_bind(b, v): return v if v else DEFAULT_PAINTABLE
 
     @staticmethod
     def get_all():
@@ -2125,7 +2123,7 @@ class Window(DataWindow):
             if c.get_first_child(): self.stack.get_child_by_name(t).set_status()
             elif v.search: self.stack.get_child_by_name(t).set_status(True, "No Results", "edit-find-symbolic")
             else: self.stack.get_child_by_name(t).set_status(True, f"No {t}", f"{icon}-symbolic")
-        self.playlist.status_update()
+        Task.invoke(self.playlist.status_update)
 
     @staticmethod
     def on_click(*args):
@@ -2502,7 +2500,14 @@ popover .delay { border-spacing: 14px; padding-left: 14px; }
 popover .font > :last-child,
 popover .delay > :last-child { margin: 2px 0px; }
 
-.svg picture { -gtk-icon-transform: scale(0.7); background: color-mix(in srgb, var(--window-fg-color) 8%, transparent); }
+.svg,
+.svg image,
+.svg picture { -gtk-icon-transform: scale(0.7); }
+player .spinner { padding: 100px 0px; }
+
+button.svg:not(.artist) { background: color-mix(in srgb, var(--window-fg-color) 8%, transparent); }
+button.artist.svg widget { background: color-mix(in srgb, var(--window-fg-color) 3%, transparent); }
+button.artist.svg widget image { color: var(--window-fg-color); }
 
 player controls { color: white; background: linear-gradient(to top, color-mix(in srgb, black 50%, transparent), transparent); padding: 6px 7px; opacity: 0; transition: opacity 0.5s; min-width: 230px; min-height: 158px; }
 player controls:hover { opacity: 1; }
@@ -2579,12 +2584,15 @@ def is_youtube(link): return is_online(link) and ("youtube." in link or "youtu.b
 
 def youtube_id(link): return link.replace("youtu.be/", "youtube.com/watch?v=").replace("/shorts/", "/watch?v=").replace("www.", "").replace("be.com/watch?v=", ".be/").split("?")[0].rsplit("/", 1)[-1]
 
-def item_css_bind(b, v):
-    l = []
-    if isinstance(v, Gtk.SymbolicPaintable): l.append("svg")
-    if v == DEFAULT_PAINTABLE: l.append("no-cover")
-    elif v: l.append("custom-cover")
-    return l
+def cover_bind(item, image, paintable_prop, *args):
+    for i in args: item.add_css_class(i)
+    ListBinding(image, paintable_prop, item, "css-classes", item="svg", convert=svg_convert)
+    ListBinding(image, paintable_prop, item, "css-classes", item="no-cover", convert=default_convert)
+    ListBinding(image, paintable_prop, item, "css-classes", item="custom-cover", convert=custom_convert)
+
+def svg_convert(b, v): return isinstance(v, Gtk.SymbolicPaintable)
+def default_convert(b, v): return v == DEFAULT_PAINTABLE
+def custom_convert(b, v): return not isinstance(v, Gtk.SymbolicPaintable) and v != DEFAULT_PAINTABLE
 
 def call(mpris=None, _c=None, _s=None, _o=None, i="", m="", p=None, inv=None):
     p = p or []

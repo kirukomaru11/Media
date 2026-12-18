@@ -635,7 +635,7 @@ class OptionsButton(MediaPlayerOptions):
         del self.audio_options["Volume"]
         self.options = {}
 
-class Controls(Adw.BreakpointBin):
+class Controls(BreakpointBin):
     seekbar = GObject.Property(type=MediaSeekbar)
     volume = GObject.Property(type=VolumeButton)
     speed = GObject.Property(type=SpeedButton)
@@ -656,7 +656,7 @@ class Controls(Adw.BreakpointBin):
         self.shuffle, self.loop, self.fullscreen = ShuffleButton(window.playlist), LoopButton(window.playlist), FullscreenButton(player)
         player.add_overlay(self)
         start_box, center_box, end_box = [Gtk.Box(valign=Gtk.Align.END) for _ in range(3)]
-        breakpoints = [Adw.Breakpoint.new(Adw.BreakpointCondition.new_length(Adw.BreakpointConditionLengthType.MAX_WIDTH, 700, Adw.LengthUnit.PX))]
+        breakpoints = [Breakpoint.new(BreakpointCondition.new_length(BreakpointConditionLengthType.MAX_WIDTH, 700, LengthUnit.PX))]
         for i in (start_box, end_box): breakpoints[0].add_setter(i, "orientation", Gtk.Orientation.VERTICAL)
         buttons_box = Gtk.CenterBox(css_name="center-box", vexpand=True, hexpand=True, start_widget=start_box, center_widget=center_box, end_widget=end_box)
         for i in breakpoints: self.add_breakpoint(i)
@@ -1115,7 +1115,7 @@ class ArtistViewRow(Gtk.Box):
     def __init__(self, title="", children=None):
         super().__init__(css_name="artist-view-row", orientation=Gtk.Orientation.VERTICAL)
         self.append(Gtk.Label(label=title, css_classes=["title-3"]))
-        p = Adw.Carousel(spacing=10)
+        p = Carousel(spacing=10)
         if children:
             for i in children: p.append(i)
         self.append(Clamp(child=p, maximum_size=400, orientation=Gtk.Orientation.VERTICAL))
@@ -1248,7 +1248,7 @@ class Artist(ListObject):
                 if view.get_mapped() or view.catalog.get_first_child(): view.do_search()
         for i in ArtistView.get_all():
             if not i in a:
-                stack = i.get_ancestor(Adw.ViewStack)
+                stack = i.get_ancestor(ViewStack)
                 stack.remove(i)
                 stack.set_visible_child_name(View.default[-1])
         for l in (App.default.medias, App.default.playlists):
@@ -1807,7 +1807,7 @@ class Editor(PopupDialog):
     hidden = GObject.Property(type=SwitchRow)
     artists = GObject.Property(type=TagRow)
     playlists = GObject.Property(type=TagRow)
-    use_count = GObject.Property(type=Adw.SpinRow)
+    use_count = GObject.Property(type=SpinRow)
 
     delete = GObject.Property(type=Gtk.Button)
     confirm = GObject.Property(type=Gtk.Button)
@@ -1834,7 +1834,7 @@ class Editor(PopupDialog):
         l = Gtk.FilterListModel(model=l, filter=Gtk.BoolFilter(expression=Gtk.ClosureExpression.new(bool, self.__class__.playlist_filter_expression, [])))
         self.playlists.prompt = Prompt(heading="Add Playlist", extra_child=Gtk.ScrolledWindow(child=Gtk.DropDown(enable_search=True, search_match_mode=Gtk.StringFilterMatchMode.SUBSTRING, expression=e, model=l), vscrollbar_policy=Gtk.PolicyType.NEVER), callback=self.__class__.prompt_activate)
         self.playlists.prompt.editor = self
-        self.use_count = Adw.SpinRow.new_with_range(0, 1000000, 1)
+        self.use_count = SpinRow.new_with_range(0, 1000000, 1)
         self.use_count.set_properties(title="Use Count")
         for a, b in [(self.hidden, "active"), (self.artists, "tags"), (self.playlists, "tags"), (self.use_count, "value")]: a.connect(f"notify::{b}", self.__class__.changed)
         for i in (self.uri, self.name_row, self.cover, self.artists, self.playlists, self.use_count, self.hidden): group.add(i)
@@ -1981,8 +1981,8 @@ class Window(DataWindow):
 
     search = GObject.Property(type=Gtk.SearchEntry)
     search_mode_enabled = GObject.Property(type=bool, default=False)
-    breakpoint = GObject.Property(type=Adw.Breakpoint)
-    stack = GObject.Property(type=Adw.ViewStack)
+    breakpoint = GObject.Property(type=Breakpoint)
+    stack = GObject.Property(type=ViewStack)
     player = GObject.Property(type=Player)
     playlist = GObject.Property(type=PlaylistView)
     context = GObject.Property(type=Context)
@@ -2015,9 +2015,9 @@ class Window(DataWindow):
 
     def __init__(self, data=None):
         super().__init__(data)
-        self.breakpoint = Adw.Breakpoint.new(Adw.BreakpointCondition.new_length(Adw.BreakpointConditionLengthType.MAX_WIDTH, 400, Adw.LengthUnit.PX))
+        self.breakpoint = Breakpoint.new(BreakpointCondition.new_length(BreakpointConditionLengthType.MAX_WIDTH, 400, LengthUnit.PX))
         self.add_breakpoint(self.breakpoint)
-        self.stack = Adw.ViewStack(vhomogeneous=False, vexpand=True)
+        self.stack = ViewStack(vhomogeneous=False, vexpand=True)
         for i, ii in ((View.default[0], "system-users"), (View.default[1], "library-music")):
             if i == View.default[0]:
                 catalog = WrapBox(child_spacing=10, line_spacing=10)

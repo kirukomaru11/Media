@@ -28,7 +28,7 @@ class MediaPlayer(DisplayMedia):
     def speed(self, value):
         if value == 0.0: return
         self._speed = value
-        self.pipeline.seek(self._speed, Gst.Format.TIME, Gst.SeekFlags.INSTANT_RATE_CHANGE, Gst.SeekType.NONE , -1, Gst.SeekType.NONE, -1)
+        self.pipeline.seek(self._speed, Gst.Format.TIME, Gst.SeekFlags.INSTANT_RATE_CHANGE, Gst.SeekType.NONE, -1, Gst.SeekType.NONE, -1)
 
     @GObject.Property(type=GObject.GType.from_name("gint64"), flags=GObject.ParamFlags.READABLE)
     def duration(self): return self._duration if getattr(self, "_duration", 0) > 1 else 0
@@ -294,7 +294,7 @@ class MediaPlayer(DisplayMedia):
                         pad.event = Event()
                         GLib.timeout_add(900, self.check_eos, *(pad.event, p.pts, self._duration))
                 Task.invoke(self.notify, "position")
-        except Exception as e: print(e)
+        except Exception as e: print("MediaPlayer:", e)
         return Gst.PadProbeReturn.OK
 
     @staticmethod
@@ -871,15 +871,15 @@ class Player(MediaPlayer):
                             new = True
                         else:
                             Toast(f"yt-dlp failed: {error.decode()}", timeout=0)
-                            print(error.decode())
+                            print("yt-dlp:", error.decode())
                             video = "none"
                     except Exception as e:
                         try:
                             Toast(f"yt-dlp failed: {error.decode()} {e}", timeout=0)
-                            print(error.decode(), e)
+                            print("yt-dlp:", error.decode(), e)
                         except:
                             Toast(f"yt-dlp failed: {e}", timeout=0)
-                            print(e)
+                            print("yt-dlp:", e)
                         video = "none"
                 if video != self.uri: return
                 if (info or {}).get("title", False) and not u.name:
@@ -2502,7 +2502,6 @@ popover .delay > :last-child { margin: 2px 0px; }
 .svg,
 .svg image,
 .svg picture { -gtk-icon-transform: scale(0.7); }
-player .spinner { padding: 100px 0px; }
 
 button.svg:not(.artist) { background: color-mix(in srgb, var(--window-fg-color) 8%, transparent); }
 button.artist.svg widget { background: color-mix(in srgb, var(--window-fg-color) 3%, transparent); }
@@ -2577,6 +2576,8 @@ toolbarview.overview { transition: background 0.4s ease; }
 .colored toggle:checked { background: color-mix(in srgb, var(--color-1), var(--window-bg-color) 30%); }
 .colored controls.toolbar.card { background: color-mix(in srgb, var(--color-3), transparent 60%); }
 .colored player { background: none; }
+
+player > graphicsoffload > .spinner { padding: 100px 0px; }
 """
 
 def is_youtube(link): return is_online(link) and ("youtube." in link or "youtu.be" in link) and ("/watch" in link or "/shorts/" in link or ".be/" in link)

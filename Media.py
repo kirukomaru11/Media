@@ -1819,7 +1819,7 @@ class Editor(PopupDialog):
         toolbar = ToolbarView(content=page)
         header = HeaderBar()
         toolbar.add_top_bar(header)
-        super().__init__(content=toolbar, dialog_kwargs={"content_width": 490, "content_height": 482}, window_kwargs={"default_width": 490, "default_height": 482})
+        super().__init__(content=toolbar, default_width=490, default_height=482)
         self.uri = URIRow(title="URI", multiple=False)
         self.name_row = EntryRow(title="Name")
         self.cover = URIRow(title="Cover", multiple=False)

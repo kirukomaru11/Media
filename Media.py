@@ -1248,7 +1248,7 @@ class Artist(ListObject):
                 if view.get_mapped() or view.catalog.get_first_child(): view.do_search()
         for i in ArtistView.get_all():
             if not i in a:
-                stack = i.get_ancestor(ViewStack)
+                stack = i.get_ancestor(Stack)
                 stack.remove(i)
                 stack.set_visible_child_name(View.default[-1])
         for l in (App.default.medias, App.default.playlists):
@@ -1982,7 +1982,7 @@ class Window(DataWindow):
     search = GObject.Property(type=Gtk.SearchEntry)
     search_mode_enabled = GObject.Property(type=bool, default=False)
     breakpoint = GObject.Property(type=Breakpoint)
-    stack = GObject.Property(type=ViewStack)
+    stack = GObject.Property(type=Stack)
     player = GObject.Property(type=Player)
     playlist = GObject.Property(type=PlaylistView)
     context = GObject.Property(type=Context)
@@ -2017,7 +2017,7 @@ class Window(DataWindow):
         super().__init__(data)
         self.breakpoint = Breakpoint.new(BreakpointCondition.new_length(BreakpointConditionLengthType.MAX_WIDTH, 400, LengthUnit.PX))
         self.add_breakpoint(self.breakpoint)
-        self.stack = ViewStack(vhomogeneous=False, vexpand=True)
+        self.stack = Stack(vhomogeneous=False, vexpand=True)
         for i, ii in ((View.default[0], "system-users"), (View.default[1], "library-music")):
             if i == View.default[0]:
                 catalog = WrapBox(child_spacing=10, line_spacing=10)

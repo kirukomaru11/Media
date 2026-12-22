@@ -656,10 +656,8 @@ class Controls(BreakpointBin):
         self.shuffle, self.loop, self.fullscreen = ShuffleButton(window.playlist), LoopButton(window.playlist), FullscreenButton(player)
         player.add_overlay(self)
         start_box, center_box, end_box = [Gtk.Box(valign=Gtk.Align.END) for _ in range(3)]
-        breakpoints = [Breakpoint.new(BreakpointCondition.new_length(BreakpointConditionLengthType.MAX_WIDTH, 700, LengthUnit.PX))]
-        for i in (start_box, end_box): breakpoints[0].add_setter(i, "orientation", Gtk.Orientation.VERTICAL)
+        for i in (start_box, end_box): self.add_setter(i, "orientation", Gtk.Orientation.VERTICAL, at_max_width=700)
         buttons_box = Gtk.CenterBox(css_name="center-box", vexpand=True, hexpand=True, start_widget=start_box, center_widget=center_box, end_widget=end_box)
-        for i in breakpoints: self.add_breakpoint(i)
         self.options = OptionsButton(player)
         for i in (self.volume, self.speed, self.options):
             i.set_properties(halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
@@ -780,7 +778,7 @@ class Player(MediaPlayer):
     def do_set_fullscreen(self):
         root = self.overlay.get_root()
         if not root: return
-        self.small = bool(self.overlay.get_root().get_current_breakpoint())
+        self.small = bool("small" in self.overlay.get_root().get_css_classes())
         if self.fullscreen:
             self.was_maximized = root.is_maximized()
             if not self.was_maximized: root.maximize()
@@ -828,7 +826,7 @@ class Player(MediaPlayer):
         self.overlay = PlayerOverlay(window)
         self.controls = Controls(self, window)
         ListBinding(self, "fullscreen", self, "css-classes")
-        window.breakpoint.add_setter(self, "small", True)
+        window.add_setter(self, "small", True, at_max_width=400)
         Window.controller_init(self)
 
     @staticmethod
@@ -1271,7 +1269,7 @@ class ArtistItem(Gtk.Button):
         self.bind_property("name", self, "tooltip-text", DEFAULT_BIND)
         self.get_child().avatar.set_properties(css_classes=[], show_initials=True, size=40 if small else 262)
         self.bind_property("name", self.get_child().avatar, "text", DEFAULT_BIND)
-        if not small: window.breakpoint.add_setter(self.get_child().avatar, "size", 130)
+        if not small: window.add_setter(self.get_child().avatar, "size", 130, at_max_width=400)
         if not window.player.ignore_cover and not self.item.cover_paintable:
             self.item.bind_property("cover", self.get_child().avatar, "css-classes", DEFAULT_BIND, self.__class__.avatar_bind)
             if not self.item.cover_paintable and self.item.cover:
@@ -1981,7 +1979,6 @@ class Window(DataWindow):
 
     search = GObject.Property(type=Gtk.SearchEntry)
     search_mode_enabled = GObject.Property(type=bool, default=False)
-    breakpoint = GObject.Property(type=Breakpoint)
     stack = GObject.Property(type=Stack)
     player = GObject.Property(type=Player)
     playlist = GObject.Property(type=PlaylistView)
@@ -2015,8 +2012,6 @@ class Window(DataWindow):
 
     def __init__(self, data=None):
         super().__init__(data)
-        self.breakpoint = Breakpoint.new(BreakpointCondition.new_length(BreakpointConditionLengthType.MAX_WIDTH, 400, LengthUnit.PX))
-        self.add_breakpoint(self.breakpoint)
         self.stack = Stack(vhomogeneous=False, vexpand=True)
         for i, ii in ((View.default[0], "system-users"), (View.default[1], "library-music")):
             if i == View.default[0]:
@@ -2046,7 +2041,9 @@ class Window(DataWindow):
         toolbar.get_content().add_overlay(find)
         self.player = Player(self)
         switcher = InlineViewSwitcher(halign=Gtk.Align.CENTER, hexpand=True, display_mode=InlineViewSwitcher.BOTH, stack=self.stack)
-        self.breakpoint.add_setter(switcher, "display-mode", InlineViewSwitcher.ICONS)
+        self.add_callback(self.remove_small, at_min_width=400)
+        self.add_callback(self.add_small, at_max_width=399)
+        self.add_setter(switcher, "display-mode", InlineViewSwitcher.ICONS, at_max_width=400)
         switcher = Gtk.ScrolledWindow(vscrollbar_policy=Gtk.PolicyType.NEVER, child=switcher)
         header = HeaderBar(title_widget=switcher, show_title_buttons=False)
         a = Menu({"Ignore Video": "win.ignore-video", "Ignore Audio": "win.ignore-audio", "Ignore Subtitle": "win.ignore-subtitle", "Ignore Cover": "win.ignore-cover"})

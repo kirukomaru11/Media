@@ -1112,11 +1112,8 @@ class SinglesItem(Gtk.Button):
 class ArtistViewRow(Gtk.Box):
     def __init__(self, title="", children=None):
         super().__init__(css_name="artist-view-row", orientation=Gtk.Orientation.VERTICAL)
-        self.append(Gtk.Label(label=title, css_classes=["title-3"]))
-        p = Carousel(spacing=10)
-        if children:
-            for i in children: p.append(i)
-        self.append(Clamp(child=p, maximum_size=400, orientation=Gtk.Orientation.VERTICAL))
+        self.append(Title(halign=Gtk.Align.CENTER, label=title, css_classes=["title-4"]))
+        self.append(Masonry(children=children))
 
 class ArtistView(View):
     prefix = "artist-"
@@ -1132,13 +1129,13 @@ class ArtistView(View):
                 if not pi in playlists and not pi in featured: featured.append(pi)
             if not in_playlists and not i in other: other.append(i)
         if playlists or other or featured:
-            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-            child = Gtk.ScrolledWindow(child=box)
+            child = Gtk.Box()
+            if Window.current: Window.current.add_setter(child, "orientation", Gtk.Orientation.VERTICAL, at_max_width=400)
             if playlists or other:
                 l = [PlaylistItem(window, i) for i in playlists.values()]
                 if other: l.append(SinglesItem(other, artist.cover_paintable))
-                box.append(ArtistViewRow("Playlists", l))
-            if featured: box.append(ArtistViewRow("Featured", [PlaylistItem(window, window.get_application().playlists[i]) for i in featured]))
+                child.append(ArtistViewRow("Playlists", l))
+            if featured: child.append(ArtistViewRow("Featured", [PlaylistItem(window, window.get_application().playlists[i]) for i in featured]))
         else:
             child = StatusPage(icon_name="avatar-default-symbolic", title="Empty")
         View.__init__(self, window, child=child, css_name="artist-view", has_search=False)
@@ -2044,7 +2041,7 @@ class Window(DataWindow):
         self.add_callback(self.remove_small, at_min_width=400)
         self.add_callback(self.add_small, at_max_width=399)
         self.add_setter(switcher, "display-mode", InlineViewSwitcher.ICONS, at_max_width=400)
-        switcher = Gtk.ScrolledWindow(vscrollbar_policy=Gtk.PolicyType.NEVER, child=switcher)
+        switcher = Gtk.ScrolledWindow(propagate_natural_width=True, vscrollbar_policy=Gtk.PolicyType.NEVER, child=switcher)
         header = HeaderBar(title_widget=switcher, show_title_buttons=False)
         a = Menu({"Ignore Video": "win.ignore-video", "Ignore Audio": "win.ignore-audio", "Ignore Subtitle": "win.ignore-subtitle", "Ignore Cover": "win.ignore-cover"})
         b = Menu({"Show Hidden": "win.show-hidden", "Hide on Close": "win.hide-on-close"})
@@ -2540,8 +2537,12 @@ playlistview listview media-widget { border-radius: 8px; padding: 10px 12px; }
 
 :drop(active) .highlight { box-shadow: 0 0 0 2px var(--accent-bg-color); }
 
-artist-view viewport > box { padding: 10px 0px; }
-artist-view carousel { padding: 10px 0px; }
+artist-view { padding: 0px 6px 6px 6px; }
+artist-view > overlay > box { border-spacing: 10px; }
+artist-view-row { border-spacing: 8px;}
+artist-view-row > .title-4 { padding: 6px 10px; }
+artist-view-row > .title-4,
+artist-view-row > masonry { border-radius: 13px; background: var(--shade-color); }
 
 button.artist,
 button.single,
@@ -2573,8 +2574,6 @@ toolbarview.overview { transition: background 0.4s ease; }
 .colored toggle:checked { background: color-mix(in srgb, var(--color-1), var(--window-bg-color) 30%); }
 .colored controls.toolbar.card { background: color-mix(in srgb, var(--color-3), transparent 60%); }
 .colored player { background: none; }
-
-player > graphicsoffload > .spinner { padding: 100px 0px; }
 """
 
 def is_youtube(link): return is_online(link) and ("youtube." in link or "youtu.be" in link) and ("/watch" in link or "/shorts/" in link or ".be/" in link)

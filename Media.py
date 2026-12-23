@@ -1192,7 +1192,8 @@ class Artist(ListObject):
         t = self.__class__.__name__ + "s"
         c = "Name = ?"
         if p == "Cover":
-            if App.default.covers.get(getattr(self.cover_paintable, "uri", ""), None): del App.default.covers[self.cover_paintable.uri]
+            u = getattr(self.cover_paintable, "uri", "")
+            if u and App.default.covers.get(u, None): del App.default.covers[self.cover_paintable.uri]
             if self.cover:
                 co = App.default.get_cover(self.cover)
                 if isinstance(co, Gdk.Paintable):
@@ -1264,17 +1265,17 @@ class ArtistItem(Gtk.Button):
         cover_bind(self, self.get_child(), "media-stream", "flat", "circular", "artist")
         self.item.bind_property("name", self, "name", DEFAULT_BIND)
         self.bind_property("name", self, "tooltip-text", DEFAULT_BIND)
-        self.get_child().avatar.set_properties(css_classes=[], show_initials=True, size=40 if small else 262)
+        self.get_child().avatar.set_properties(size=40 if small else 262)
         self.bind_property("name", self.get_child().avatar, "text", DEFAULT_BIND)
         if not small: window.add_setter(self.get_child().avatar, "size", 130, at_max_width=400)
+        self.item.bind_property("cover", self.get_child().avatar, "spinner", DEFAULT_BIND, self.__class__.avatar_bind)
         if not window.player.ignore_cover and not self.item.cover_paintable:
-            self.item.bind_property("cover", self.get_child().avatar, "css-classes", DEFAULT_BIND, self.__class__.avatar_bind)
             if not self.item.cover_paintable and self.item.cover:
                 c = App.default.get_cover(self.item.cover)
                 self.item.cover_paintable = None if not isinstance(c, Gdk.Paintable) else c
 
     @staticmethod
-    def avatar_bind(b, v): return ["spinner"] if v and not b.get_property("source").cover_paintable else []
+    def avatar_bind(b, v): return v and not b.get_property("source").cover_paintable and not Window.current.player.ignore_cover
 
     @staticmethod
     def do_clicked(self):
@@ -1529,7 +1530,8 @@ class Playlist(ListObject):
         t = self.__class__.__name__ + "s"
         c = "Name = ?"
         if p == "Cover":
-            if App.default.covers.get(getattr(self.cover_paintable, "uri", ""), None): del App.default.covers[self.cover_paintable.uri]
+            u = getattr(self.cover_paintable, "uri", "")
+            if u and App.default.covers.get(u, None): del App.default.covers[self.cover_paintable.uri]
             if self.cover:
                 co = App.default.get_cover(self.cover)
                 if isinstance(co, Gdk.Paintable):

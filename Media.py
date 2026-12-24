@@ -1755,9 +1755,7 @@ class Context(Gtk.PopoverMenu):
         if action == "Add Medias":
             group = RowsGroup()
             group.add(URIRow())
-            p = Prompt(callback=Window.add_uris, confirm_callback=False, heading="Add Medias", extra_child=group)
-            p.window = window
-            p.present()
+            Prompt(callback=Window.add_uris, confirm_callback=False, heading="Add Medias", extra_child=group).present()
         if action == "Edit":
             if widget.get_ancestor(Player) or widget.get_ancestor(ArtistItem) or widget.get_ancestor(PlaylistItem) or isinstance(widget, MediaWidget):
                 editor = Editor()
@@ -2159,12 +2157,8 @@ class Window(DataWindow):
 
     @staticmethod
     def add_uris(p, r):
-        if r != "confirm":
-            del p.window
-            return
         uris = str_to_list(p.get_extra_child().get_row(0).get_text())
-        if uris: p.window.open_files(uris)
-        del p.window
+        if uris: Window.current.open_files(uris)
 
     def add_files(self, files):
         for i in files:

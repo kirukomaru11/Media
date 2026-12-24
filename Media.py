@@ -215,9 +215,7 @@ class MediaPlayer(DisplayMedia):
         if a.get_name().startswith("remove"): self.play_uri("", v)
         if a.get_name().startswith("add"):
             self.pause()
-            group = RowsGroup()
-            group.add(URIRow(multiple=False))
-            p = Prompt(callback=self.__class__.do_add, confirm_callback=False, heading="Add URI", extra_child=group)
+            p = EntryPrompt(callback=self.__class__.do_add, confirm_callback=False, heading="Add URI", uri=True, uri_multiple=False)
             p.player = self
             p.type = v
             p.present(self.get_root())
@@ -228,7 +226,7 @@ class MediaPlayer(DisplayMedia):
             del p.player
             del p.type
             return
-        uri = p.get_extra_child().get_row(0).get_text()
+        uri = p.get_text()
         p.player.play_uri(uri, p.type)
         p.player.play()
         p.player.position = p.player.position
@@ -1752,10 +1750,7 @@ class Context(Gtk.PopoverMenu):
             editor.set_title("New Playlist")
             editor.show_playlist()
             editor.present()
-        if action == "Add Medias":
-            group = RowsGroup()
-            group.add(URIRow())
-            Prompt(callback=Window.add_uris, confirm_callback=False, heading="Add Medias", extra_child=group).present()
+        if action == "Add Medias": EntryPrompt(uri=True, callback=Window.add_uris, heading="Add Medias").present()
         if action == "Edit":
             if widget.get_ancestor(Player) or widget.get_ancestor(ArtistItem) or widget.get_ancestor(PlaylistItem) or isinstance(widget, MediaWidget):
                 editor = Editor()
@@ -2156,8 +2151,8 @@ class Window(DataWindow):
             self.show_popover_at_widget(self.context, self.get_content(), x, y)
 
     @staticmethod
-    def add_uris(p, r):
-        uris = str_to_list(p.get_extra_child().get_row(0).get_text())
+    def add_uris(p):
+        uris = str_to_list(p.get_text())
         if uris: Window.current.open_files(uris)
 
     def add_files(self, files):

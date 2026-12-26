@@ -2544,7 +2544,7 @@ button.playlist { border-radius: 13px; }
 
 find > entry { margin-top: 10px; border-radius: 9px; }
 
-sheet,
+dialog > :first-child,
 window,
 controls.toolbar.card,
 toolbarview.overview { transition: background 0.4s ease; }
@@ -2556,7 +2556,7 @@ toolbarview.overview { transition: background 0.4s ease; }
   --card-bg-color: rgb(255 255 255 / 4%);
 }
 .colored,
-.colored sheet {
+.colored dialog > :first-child {
   background: linear-gradient(to bottom right, color-mix(in srgb, var(--color-1) 45%, transparent), transparent),
     linear-gradient(to bottom left, color-mix(in srgb, var(--color-2) 45%, transparent), transparent),
     linear-gradient(to top, color-mix(in srgb, var(--color-3) 45%, transparent), transparent),
